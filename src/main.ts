@@ -1,8 +1,17 @@
-import { Platform, TFile } from "obsidian";
+import { Platform, TFile, WorkspaceLeaf } from "obsidian";
 import PluginWithSettings from "obsidian-reusables/src/PluginWithSettings";
 import { DEFAULT_SETTINGS, MainPluginSettingsTab } from "./settings";
 
 export default class RevelFolded extends PluginWithSettings(DEFAULT_SETTINGS) {
+	private isInCurrentWindow(leaf: WorkspaceLeaf | null) {
+		const leafWindow = leaf?.view.containerEl.ownerDocument.defaultView;
+		return leafWindow === window;
+	}
+
+	private isActiveLeafInCurrentWindow() {
+		return this.isInCurrentWindow(this.app.workspace.activeLeaf);
+	}
+
 	override async onload() {
 		await this.initSettings(MainPluginSettingsTab);
 		this.addCommand({
@@ -12,7 +21,8 @@ export default class RevelFolded extends PluginWithSettings(DEFAULT_SETTINGS) {
 			checkCallback: (checking) => {
 				const activeFile = this.app.workspace.getActiveFile();
 
-				if (!checking && activeFile) this.doCommand(activeFile);
+				if (!checking && activeFile && this.isActiveLeafInCurrentWindow())
+					this.doCommand(activeFile);
 
 				return !!activeFile;
 			},
@@ -22,7 +32,12 @@ export default class RevelFolded extends PluginWithSettings(DEFAULT_SETTINGS) {
 			this.app.workspace.on("file-open", (file) => {
 				const hasActiveFile = this.app.workspace.getActiveFile();
 
-				if (hasActiveFile && file && this.settings.autoReveal)
+				if (
+					hasActiveFile &&
+					file &&
+					this.settings.autoReveal &&
+					this.isActiveLeafInCurrentWindow()
+				)
 					this.doCommand(file);
 			});
 	}
@@ -31,6 +46,7 @@ export default class RevelFolded extends PluginWithSettings(DEFAULT_SETTINGS) {
 		for (const leave of this.app.workspace.getLeavesOfType(
 			"file-explorer",
 		)) {
+			if (!this.isInCurrentWindow(leave)) continue;
 			if (!("tree" in leave.view)) continue;
 			leave.view.tree.setCollapseAll(true);
 		}
@@ -38,6 +54,7 @@ export default class RevelFolded extends PluginWithSettings(DEFAULT_SETTINGS) {
 			for (const leave of this.app.workspace.getLeavesOfType(
 				"file-explorer",
 			)) {
+				if (!this.isInCurrentWindow(leave)) continue;
 				if (!("tree" in leave.view)) continue;
 				leave.view.tree.isAllCollapsed = false;
 			}
